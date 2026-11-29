@@ -5,11 +5,20 @@
 The [123led.nl Smart Adapter 31V WiFi](https://www.123led.nl/123led-Smart-adapter-kerstverlichting-31V-Wifi-i9442.html) flashed with ESPHome firmware works perfectly with both the  **LSC** and **123led** string light. In the end I think both are
 manufactured by the same OEM supplier and just have different branding.
 
-ESPHome configuration: [123LED 31 V smart Christmas light adapter — CB2S / BK7231N.](../../config/esphome/string-lights.yaml)
+Identify the chip name after disassembly and follow [@AbeltjeNL's](https://github.com/AbeltjeNL) instructions on how to flash the device:
+
+- [123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231N-CB2S](https://github.com/AbeltjeNL/123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231N-CB2S)
+- [123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231T-WB2S](https://github.com/AbeltjeNL/123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231T-WB2S)
+
+ESPHome configuration:
+
+- [123LED 31 V smart Christmas light adapter — CB2S / BK7231N](../../config/esphome/string-lights.yaml)
 
 ## LSC Warm White Christmas String Light (3006847)
 
 These string lights were sold by Action in the Netherlands a few years ago. They work with Tuya / Smart Life out of the box.
+
+### Integrations
 
 - **Tuya Local**
 
@@ -23,15 +32,26 @@ These string lights were sold by Action in the Netherlands a few years ago. They
 
     Both routes are theoretically possible, but not confirmed.
 
-- **Alternative Power Adapter and Firmware**
+- **Alternative Power Adapter and ESPHome Firmware**
 
-    On the [123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231N-CB2S](https://github.com/AbeltjeNL/123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231N-CB2S) page @AbeltjeNL describes how he succesfully flashed the adapter with ESPHome. Considering that it was manufactured by the same comany, **CZJUTAI**, and had similar characteristics, I was pretty confident that it
-    should be a drop in replacement.
+    On the [123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231N-CB2S](https://github.com/AbeltjeNL/123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231N-CB2S) page [@AbeltjeNL](https://github.com/AbeltjeNL) describes how he succesfully flashed the adapter with ESPHome. Considering that it was manufactured by the same comany, **CZJUTAI**, and had similar characteristics, I was pretty confident that it should be a drop in replacement.
 
-    I ended up buying both the [adapter](https://www.123led.nl/123led-Smart-adapter-kerstverlichting-31V-Wifi-i9442.html) and, just in case it won't
-    work with the LSC, the new [string light](https://www.123led.nl/123led-Kerstverlichting-57-meter-extra-warm-wit-warm-wit-720-lampjes-i6260.html).
+## 123led.nl Extra Warm White & Warm White
 
-    The flashing was straightforward thanks to the clear instructions, and I slightly modified the ESPHome config, to be able to switch between *Very Warm* and *Warm* light mode.
+These string lights are sold by the Dutch retailer 123led.nl. Each unit has two light sources with different color temperature. It comes with IR capable power adapter out of the box. But smart Wi-Fi adapter can be bought separately. The Wi-Fi capable adapter works with Tuya / Smart Life app out of the box.
+
+- [123led.nl Smart Adapter 31V WiFi](https://www.123led.nl/123led-Smart-adapter-kerstverlichting-31V-Wifi-i9442.html)
+- [123led.nl Kerstverlichting Extra Warm Wit & Warm Wit](https://www.123led.nl/123led-Kerstverlichting-57-meter-extra-warm-wit-warm-wit-720-lampjes-i6260.html)
+
+### Integrations
+
+- **Tuya Local**
+
+    Unfortunately this integration does not have a template that fully support two power channels for extra warm and warm white LEDs. Hence some of the light effects work out of the box and some are completely messed up. So in my opinion, it is not usable.
+
+- **ESPHome**
+
+    As mentioned in the section about LSC string lights, the adapter can be flashed with ESPHome-based firmware. Making local control and Home Assistant integration super simple.
 
 ## Power Adapters
 

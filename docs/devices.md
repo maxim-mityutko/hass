@@ -40,6 +40,11 @@
   - Bluetooth proxy:
     - [ESPHome: Bluetooth Proxy](https://esphome.io/components/bluetooth_proxy/)
     - [Home Assistant: Remore Adapters](https://esphome.io/components/bluetooth_proxy/)
+- [CZJUTAI JT-EL/FC31V9W-H10-IP44 Power Adapter](https://www.123led.nl/123led-Smart-adapter-kerstverlichting-31V-Wifi-i9442.html)
+  - Details: [The Quest for Fully Local String Lights](../docs/tests/lsc-123-nl-string-lights.md)
+  - Confirmed working with:
+    - LSC Warm White Christmas String Light (3006847)
+    - [123led.nl Kerstverlichting Extra Warm Wit & Warm Wit](https://www.123led.nl/123led-Kerstverlichting-57-meter-extra-warm-wit-warm-wit-720-lampjes-i6260.html)
 
 ## Zigbee
 
