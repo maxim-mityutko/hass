@@ -1,0 +1,277 @@
+# 123LED 31 V smart Christmas light adapter — CB2S / BK7231N.
+# Adapted from https://github.com/AbeltjeNL/123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231N-CB2S
+# Device: https://www.123led.nl/123led-Smart-adapter-kerstverlichting-31V-Wifi-i9442.html
+substitutions:
+  very_warm_white_pin: '24'
+  warm_white_pin: '26'
+
+esphome:
+  name: christmas-lights
+  friendly_name: Christmas Lights
+  comment: "123LED 31 V / Tuya CB2S (BK7231N)"
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          id(outputs_ready) = true;
+          id(selected_pwm).set_level(id(last_pwm_level));
+      - if:
+          condition:
+            light.is_on: christmas_light
+          then:
+            - light.turn_on: green_status_led
+          else:
+            - light.turn_off: green_status_led
+
+bk72xx:
+  board: cb2s
+
+logger:
+
+debug:
+  update_interval: 10s
+
+# Home Assistant is optional; never reboot just because no API client connects.
+api:
+  reboot_timeout: 0s
+
+# Native and web OTA, intentionally without authentication.
+ota:
+  - platform: esphome
+  - platform: web_server
+
+# Start an open setup hotspot until Wi-Fi credentials are provisioned.
+# Credentials are saved by ESPHome and reused on later boots.
+wifi:
+  power_save_mode: none
+  reboot_timeout: 0s
+  ap:
+    ssid: Christmas Lights Setup
+    ap_timeout: 10s
+
+captive_portal:
+
+# Locally hosted control UI, without login or an internet dependency.
+web_server:
+  port: 80
+  version: 2
+  local: true
+
+# Time synchronization from Home Assistant for the boot timestamp.
+time:
+  - platform: homeassistant
+    id: current_time
+
+# Cache the actual PWM level, including transitions and effects, in RAM.
+globals:
+  - id: last_pwm_level
+    type: float
+    restore_value: false
+    initial_value: '0.0'
+  - id: outputs_ready
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+
+# PWM outputs: P24 and P26. Do not drive both channels at once.
+output:
+  - platform: libretiny_pwm
+    id: very_warm_white_pwm
+    pin: ${very_warm_white_pin}
+    max_power: 100%
+    frequency: 1000 Hz
+
+  - platform: libretiny_pwm
+    id: warm_white_pwm
+    pin: ${warm_white_pin}
+    max_power: 100%
+    frequency: 1000 Hz
+
+  - platform: template
+    id: selected_pwm
+    type: float
+    write_action:
+      - lambda: |-
+          id(last_pwm_level) = state;
+          if (!id(outputs_ready)) return;
+          if (id(white_channel).current_option() == "Warm White") {
+            id(very_warm_white_pwm).set_level(0.0f);
+            id(warm_white_pwm).set_level(state);
+          } else {
+            id(warm_white_pwm).set_level(0.0f);
+            id(very_warm_white_pwm).set_level(state);
+          }
+
+# Change the active channel without resetting brightness or the running effect.
+select:
+  - platform: template
+    id: white_channel
+    name: White Channel
+    icon: mdi:palette-outline
+    options:
+      - Very Warm White
+      - Warm White
+    initial_option: Very Warm White
+    optimistic: true
+    restore_value: true
+    on_value:
+      then:
+        - lambda: |-
+            if (id(outputs_ready)) {
+              id(selected_pwm).set_level(id(last_pwm_level));
+            }
+
+light:
+  - platform: status_led
+    id: green_status_led
+    pin:
+      number: 6
+    internal: true
+
+  # One logical light controls whichever PWM channel is selected.
+  - platform: monochromatic
+    id: christmas_light
+    name: Christmas Lights
+    icon: mdi:string-lights
+    output: selected_pwm
+    restore_mode: RESTORE_DEFAULT_OFF
+    default_transition_length: 850ms
+    initial_state:
+      effect: "Slow Glow"
+    resume_effect: true
+    on_turn_on:
+      - light.turn_on: green_status_led
+    on_turn_off:
+      - light.turn_off: green_status_led
+    effects:
+      - random:
+          name: Slow Random
+          transition_length: 30s
+          update_interval: 30s
+      - random:
+          name: Fast Random
+          transition_length: 4s
+          update_interval: 5s
+      - pulse:
+          name: Slow Pulse
+          transition_length: 500ms
+          update_interval: 2s
+          min_brightness: 0%
+          max_brightness: 100%
+      - pulse:
+          name: Fast Pulse
+          transition_length: 500ms
+          update_interval: 500ms
+          min_brightness: 0%
+          max_brightness: 100%
+      - pulse:
+          name: Asymmetric Pulse
+          transition_length:
+            on_length: 1s
+            off_length: 500ms
+          update_interval: 1500ms
+      - strobe:
+          name: Strobe
+      - pulse:
+          name: "On / Off"
+          transition_length:
+            on_length: 1s
+            off_length: 500ms
+          update_interval: 1500ms
+          min_brightness: 0%
+          max_brightness: 100%
+      - random:
+          name: Random
+          transition_length: 5s
+          update_interval: 5s
+      - flicker:
+          name: Flicker
+          alpha: 95%
+          intensity: 5%
+      - pulse:
+          name: Slow Glow
+          transition_length: 5s
+          update_interval: 8s
+          min_brightness: 10%
+          max_brightness: 100%
+
+# Physical push button: toggle the currently selected light channel.
+binary_sensor:
+  - platform: gpio
+    id: physical_button
+    pin:
+      number: 8
+      inverted: true
+      mode: INPUT_PULLUP
+    on_press:
+      - light.toggle: christmas_light
+  - platform: status
+    name: Status
+
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: Reset Reason
+  - platform: wifi_info
+    ip_address:
+      name: IP Address
+      icon: mdi:ip-network-outline
+    ssid:
+      name: SSID
+      icon: mdi:wifi-lock
+  - platform: version
+    name: ESPHome Version
+    hide_timestamp: true
+    entity_category: diagnostic
+  - platform: libretiny
+    version:
+      name: LibreTiny Version
+      entity_category: diagnostic
+
+button:
+  - platform: restart
+    name: Restart
+    icon: mdi:restart
+  # Clears ESPHome preferences, including Wi-Fi and the selected channel.
+  - platform: factory_reset
+    name: Factory Reset
+    entity_category: config
+    disabled_by_default: true
+
+sensor:
+  - platform: uptime
+    name: Uptime
+    type: seconds
+    entity_category: diagnostic
+    update_interval: 10s
+  - platform: uptime
+    name: Last Boot
+    type: timestamp
+    entity_category: diagnostic
+  - platform: internal_temperature
+    name: CB2S Temperature
+    icon: mdi:thermometer
+    update_interval: 10s
+    entity_category: diagnostic
+  - platform: wifi_signal
+    name: Wi-Fi Signal Strength (dBm)
+    id: wifi_signal_db
+    icon: mdi:wifi
+    update_interval: 10s
+    entity_category: diagnostic
+  - platform: copy
+    source_id: wifi_signal_db
+    name: Wi-Fi Signal Strength
+    icon: mdi:signal
+    filters:
+      - lambda: return min(max(2.0f * (x + 100.0f), 0.0f), 100.0f);
+    unit_of_measurement: "%"
+    entity_category: diagnostic
+    device_class: ""
+  - platform: template
+    name: Wi-Fi Channel
+    icon: mdi:wifi-settings
+    lambda: return wifi::global_wifi_component->get_wifi_channel();
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 60s
