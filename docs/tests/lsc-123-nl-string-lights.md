@@ -63,3 +63,7 @@ These string lights are sold by the Dutch retailer 123led.nl. Each unit has two 
 | Input current  | 0.30 A                 | 0.30 A                  |
 | Output voltage | 31 V                   | 31 V                    |
 | Output power   | 9 W                    | 7.2 W                   |
+
+## Reference
+
+- [LibreTiny -  Wi-Fi Module](https://docs.libretiny.eu/boards/cb2s/)
