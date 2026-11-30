@@ -66,4 +66,4 @@ These string lights are sold by the Dutch retailer 123led.nl. Each unit has two 
 
 ## Reference
 
-- [LibreTiny -  Wi-Fi Module](https://docs.libretiny.eu/boards/cb2s/)
+- [LibreTiny - CB2S Wi-Fi Module](https://docs.libretiny.eu/boards/cb2s/)
