@@ -1,0 +1,247 @@
+# 123LED 31 V smart Christmas light adapter — CB2S / BK7231N (with Color Temperature Controls)
+# Adapted from https://github.com/AbeltjeNL/123-LED-Kerstverlichting-Wi-Fi-Tuya-BK7231N-CB2S
+# Device: https://www.123led.nl/123led-Smart-adapter-kerstverlichting-31V-Wifi-i9442.html
+# Based on https://github.com/maxim-mityutko/hass/blob/main/config/esphome/string-lights.yaml
+# LT-Hbridge: BK7231N, ESPHome 2026.11.x with the new Beken PWM driver.
+substitutions:
+  very_warm_white_pin: '24'
+  warm_white_pin: '26'
+
+esphome:
+  name: christmas-lights
+  friendly_name: Christmas Lights
+  comment: "123LED 31 V / Tuya CB2S (BK7231N)"
+  on_boot:
+    priority: -100
+    then:
+      - if:
+          condition:
+            light.is_on: christmas_light
+          then:
+            - light.turn_on: green_status_led
+          else:
+            - light.turn_off: green_status_led
+
+bk72xx:
+  board: cb2s
+
+# LT-Hbridge directly owns both PWM pins. Do not define separate outputs.
+# Pin the external component to release 2026.11.1.
+external_components:
+  - source:
+      type: git
+      url: https://github.com/AbeltjeNL/lt-hbridge
+      ref: "2026.11.1"
+      path: esphome/components
+    components: [lt_hbridge]
+
+logger:
+
+debug:
+  update_interval: 10s
+
+# Home Assistant is optional; never reboot just because no API client connects.
+api:
+  reboot_timeout: 0s
+
+# Native and web OTA, intentionally without authentication.
+ota:
+  - platform: esphome
+  - platform: web_server
+
+# Start an open setup hotspot until Wi-Fi credentials are provisioned.
+# Credentials are saved by ESPHome and reused on later boots.
+wifi:
+  power_save_mode: none
+  reboot_timeout: 0s
+  ap:
+    ssid: Christmas Lights Setup
+    ap_timeout: 10s
+
+captive_portal:
+
+# Locally hosted control UI, without login or an internet dependency.
+web_server:
+  port: 80
+  version: 2
+  local: true
+
+# Time synchronization from Home Assistant for the boot timestamp.
+time:
+  - platform: homeassistant
+    id: current_time
+
+light:
+  - platform: status_led
+    id: green_status_led
+    pin:
+      number: 6
+    internal: true
+
+  # One light with hardware-synchronised white-channel mixing.
+  - platform: lt_hbridge
+    id: christmas_light
+    name: Christmas Lights
+    icon: mdi:string-lights
+    # Pin A is the warmer white channel; pin B is the relatively cooler channel.
+    pin_a: ${very_warm_white_pin}
+    pin_b: ${warm_white_pin}
+    frequency: 1000 Hz
+    dead_time: 10us
+    constant_brightness: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    default_transition_length: 850ms
+    initial_state:
+      effect: "Slow Glow"
+    resume_effect: true
+    on_turn_on:
+      - light.turn_on: green_status_led
+    on_turn_off:
+      - light.turn_off: green_status_led
+    effects:
+      # Random effects may now vary the channel balance as well as brightness.
+      - random:
+          name: Slow Random
+          transition_length: 30s
+          update_interval: 30s
+      - random:
+          name: Fast Random
+          transition_length: 4s
+          update_interval: 5s
+      - pulse:
+          name: Slow Pulse
+          transition_length: 500ms
+          update_interval: 2s
+          min_brightness: 0%
+          max_brightness: 100%
+      - pulse:
+          name: Fast Pulse
+          transition_length: 500ms
+          update_interval: 500ms
+          min_brightness: 0%
+          max_brightness: 100%
+      - pulse:
+          name: Asymmetric Pulse
+          transition_length:
+            on_length: 1s
+            off_length: 500ms
+          update_interval: 1500ms
+      - strobe:
+          name: Strobe
+      - pulse:
+          name: "On / Off"
+          transition_length:
+            on_length: 1s
+            off_length: 500ms
+          update_interval: 1500ms
+          min_brightness: 0%
+          max_brightness: 100%
+      - random:
+          name: Random
+          transition_length: 5s
+          update_interval: 5s
+      - flicker:
+          name: Flicker
+          alpha: 95%
+          intensity: 5%
+      - pulse:
+          name: Slow Glow
+          transition_length: 5s
+          update_interval: 8s
+          min_brightness: 10%
+          max_brightness: 100%
+      - lambda:
+          name: Fade Between
+          update_interval: 8s
+          lambda: |-
+            static bool warmer = true;
+            if (initial_run) warmer = true;
+            auto call = id(christmas_light).turn_on();
+            // LT-Hbridge exposes 170–200 mireds as the channel balance range.
+            call.set_color_temperature(warmer ? 200.0f : 170.0f);
+            call.set_transition_length(5000);
+            call.set_publish(false);
+            call.set_save(false);
+            call.perform();
+            warmer = !warmer;
+
+# Physical push button: toggle the light.
+binary_sensor:
+  - platform: gpio
+    id: physical_button
+    pin:
+      number: 8
+      inverted: true
+      mode: INPUT_PULLUP
+    on_press:
+      - light.toggle: christmas_light
+  - platform: status
+    name: Status
+
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: Reset Reason
+  - platform: wifi_info
+    ip_address:
+      name: IP Address
+      icon: mdi:ip-network-outline
+    ssid:
+      name: SSID
+      icon: mdi:wifi-lock
+  - platform: version
+    name: ESPHome Version
+    hide_timestamp: true
+    entity_category: diagnostic
+  - platform: libretiny
+    version:
+      name: LibreTiny Version
+      entity_category: diagnostic
+
+button:
+  - platform: restart
+    name: Restart
+    icon: mdi:restart
+  # Clears ESPHome preferences, including Wi-Fi and saved light state.
+  - platform: factory_reset
+    name: Factory Reset
+    entity_category: config
+    disabled_by_default: true
+
+sensor:
+  - platform: uptime
+    name: Uptime
+    type: seconds
+    entity_category: diagnostic
+    update_interval: 10s
+  - platform: uptime
+    name: Last Boot
+    type: timestamp
+    entity_category: diagnostic
+  - platform: internal_temperature
+    name: CB2S Temperature
+    icon: mdi:thermometer
+    update_interval: 10s
+    entity_category: diagnostic
+  - platform: wifi_signal
+    name: Wi-Fi Signal Strength (dBm)
+    id: wifi_signal_db
+    icon: mdi:wifi
+    update_interval: 10s
+    entity_category: diagnostic
+  - platform: copy
+    source_id: wifi_signal_db
+    name: Wi-Fi Signal Strength
+    icon: mdi:signal
+    filters:
+      - lambda: return min(max(2.0f * (x + 100.0f), 0.0f), 100.0f);
+    unit_of_measurement: "%"
+    entity_category: diagnostic
+    device_class: ""
+  - platform: template
+    name: Wi-Fi Channel
+    icon: mdi:wifi-settings
+    lambda: return wifi::global_wifi_component->get_wifi_channel();
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 60s
